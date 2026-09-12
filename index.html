@@ -280,6 +280,68 @@
             border-color: rgba(14,165,233,0.3);
         }
 
+        .game-card.tafang {
+            --card-glow-from: #34D399;
+            --card-glow-to: rgba(52,211,153,0.1);
+        }
+        .game-card.tafang:hover {
+            border-color: rgba(52,211,153,0.3);
+            box-shadow: 0 0 30px rgba(52,211,153,0.15), 0 8px 32px rgba(0,0,0,0.3);
+        }
+        .game-card.tafang .game-title { color: #34D399; }
+        .game-card.tafang .game-badge {
+            color: #34D399;
+            border-color: rgba(52,211,153,0.3);
+        }
+
+        .game-card.neonblocks {
+            --card-glow-from: #60A5FA;
+            --card-glow-to: rgba(96,165,250,0.1);
+        }
+        .game-card.neonblocks:hover {
+            border-color: rgba(96,165,250,0.3);
+            box-shadow: 0 0 30px rgba(96,165,250,0.15), 0 8px 32px rgba(0,0,0,0.3);
+        }
+        .game-card.neonblocks .game-title { color: #60A5FA; }
+        .game-card.neonblocks .game-badge {
+            color: #60A5FA;
+            border-color: rgba(96,165,250,0.3);
+        }
+
+        .game-card.neonrush {
+            --card-glow-from: #E879F9;
+            --card-glow-to: rgba(232,121,249,0.1);
+        }
+        .game-card.neonrush:hover {
+            border-color: rgba(232,121,249,0.3);
+            box-shadow: 0 0 30px rgba(232,121,249,0.15), 0 8px 32px rgba(0,0,0,0.3);
+        }
+        .game-card.neonrush .game-title { color: #E879F9; }
+        .game-card.neonrush .game-badge {
+            color: #E879F9;
+            border-color: rgba(232,121,249,0.3);
+        }
+
+        .game-card.pixcham {
+            --card-glow-from: #FFD23F;
+            --card-glow-to: rgba(255,77,109,0.1);
+        }
+        .game-card.pixcham:hover {
+            border-color: rgba(255,210,63,0.35);
+            box-shadow: 0 0 30px rgba(255,210,63,0.15), 0 8px 32px rgba(0,0,0,0.3);
+        }
+        .game-card.pixcham .game-title {
+            background: linear-gradient(90deg, #FFD23F 0%, #FF4D6D 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: #FFD23F;
+        }
+        .game-card.pixcham .game-badge {
+            color: #FFD23F;
+            border-color: rgba(255,210,63,0.35);
+        }
+
         .game-card.djmusic {
             --card-glow-from: #FF2D95;
             --card-glow-to: rgba(255,45,149,0.1);
@@ -477,6 +539,46 @@
                 <div class="game-title">地铁跑酷</div>
                 <div class="game-desc">3D网页复刻 &mdash; 躲避列车路障、吃金币拾道具、摆脱督察追击</div>
                 <span class="game-badge">3D ENDLESS RUN</span>
+                <div class="click-hint">点击开始 &rarr;</div>
+            </a>
+
+            <a href="huanying_tafang.html"
+               class="game-card tafang"
+               aria-label="开始 幻境塔防 塔防策略游戏">
+                <span class="game-icon" aria-hidden="true">&#x1F3F0;</span>
+                <div class="game-title">幻境塔防</div>
+                <div class="game-desc">Tower Defense &mdash; 五种防御塔自由布阵，30 波敌军与 BOSS，升级出售与二倍速全支持</div>
+                <span class="game-badge">TOWER DEFENSE</span>
+                <div class="click-hint">点击开始 &rarr;</div>
+            </a>
+
+            <a href="neon_blocks.html"
+               class="game-card neonblocks"
+               aria-label="开始 霓虹方块 经典方块消除游戏">
+                <span class="game-icon" aria-hidden="true">&#x1F9F1;</span>
+                <div class="game-title">霓虹方块</div>
+                <div class="game-desc">Neon Blocks &mdash; SRS 旋转/7-Bag 随机，Hold 与幽灵落点，T-Spin 连击计分，马拉松与 40 行冲刺</div>
+                <span class="game-badge">BLOCK PUZZLE</span>
+                <div class="click-hint">点击开始 &rarr;</div>
+            </a>
+
+            <a href="neon_rush.html"
+               class="game-card neonrush"
+               aria-label="开始 霓虹狂飙 3D竞速游戏">
+                <span class="game-icon" aria-hidden="true">&#x1F3CE;&#xFE0F;</span>
+                <div class="game-title">霓虹狂飙</div>
+                <div class="game-desc">3D 街机竞速 &mdash; 漂移过弯、四车对决、圈速排行，支持视角切换与计时赛纪录</div>
+                <span class="game-badge">3D ARCADE RACING</span>
+                <div class="click-hint">点击开始 &rarr;</div>
+            </a>
+
+            <a href="voxel_chameleon.html"
+               class="game-card pixcham"
+               aria-label="开始 体素变色龙 3D双色切换闯关跑酷">
+                <span class="game-icon" aria-hidden="true">&#x1F98E;</span>
+                <div class="game-title">体素变色龙</div>
+                <div class="game-desc">致敬极速变色龙 &mdash; 3D 体素侧视跑酷：左半屏变色右半屏跳跃，同色穿墙异色穿落，落地变身加速，10 关三星</div>
+                <span class="game-badge">3D COLOR-SWITCH RUNNER</span>
                 <div class="click-hint">点击开始 &rarr;</div>
             </a>
 

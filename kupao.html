@@ -44,6 +44,11 @@
   .howto span{display:inline-block;background:#ffe3ad;border-radius:8px;padding:1px 8px;margin-right:6px;font-weight:700;color:#c15f00}
   .tip{font-size:12px;color:#b08048;margin-top:10px}
   .go{font-size:34px;font-weight:900;color:#e5401f;letter-spacing:4px;text-shadow:0 2px 0 #fff}
+  .mini{display:inline-block;margin-top:12px;padding:8px 20px;font-size:14px;font-weight:800;color:#7a4a12;
+    background:#ffe3ad;border:none;border-radius:999px;cursor:pointer;letter-spacing:1px}
+  .mini:active{transform:translateY(2px)}
+  .big.revive{background:linear-gradient(#6fe08a,#2fa84f);box-shadow:0 5px 0 #1e7d39,0 10px 18px rgba(0,0,0,.25);font-size:20px}
+  .big.revive:active{box-shadow:0 2px 0 #1e7d39}
 </style>
 </head>
 <body>
@@ -59,8 +64,9 @@
   <div class="panel">
     <div class="title">酷跑英雄</div>
     <div class="sub">—— 致敬《天天酷跑》· 网页跑酷 ——</div>
-    <div class="stats">最高分 <b id="mBest">0</b> ｜ 金币库 <b id="mCoins">0</b></div>
+    <div class="stats">最高分 <b id="mBest">0</b> ｜ 最远 <b id="mDist">0m</b> ｜ 金币库 <b id="mCoins">0</b></div>
     <button id="btnStart" class="big">开始奔跑</button>
+    <button id="btnSnd2" class="mini">音效：开</button>
     <div class="howto">
       <div><span>跳跃</span>点击屏幕右侧 / 空格 · ↑ · W（再点一次二段跳）</div>
       <div><span>下滑</span>按住屏幕左侧 / ↓ · S（空中按下＝急速下坠）</div>
@@ -77,7 +83,11 @@
     <div class="stats">
       本局得分 <b id="oScore">0</b><br>
       奔跑距离 <b id="oDist">0m</b> ｜ 金币 <b id="oCoin">0</b><br>
-      历史最高 <b id="oBest">0</b> <span id="oNew" style="color:#ff2d55;font-weight:900"></span>
+      历史最高 <b id="oBest">0</b> ｜ 最远 <b id="oDistBest">0m</b> <span id="oNew" style="color:#ff2d55;font-weight:900"></span>
+    </div>
+    <div id="reviveRow" class="hidden" style="margin-bottom:8px">
+      <button id="btnRevive" class="big revive">复活 · 100 金币</button>
+      <div class="tip" id="reviveTip" style="margin-top:2px">原地复活并继续本局（每局一次）</div>
     </div>
     <button id="btnRetry" class="big">再来一局</button>
     <button id="btnHome" class="big alt">主菜单</button>
@@ -87,7 +97,7 @@
 <div id="paused" class="wrap hidden">
   <div class="panel">
     <div class="go" style="color:#3a8ef0">暂停中</div>
-    <div style="height:14px"></div>
+    <div class="stats" id="pStat"></div>
     <button id="btnResume" class="big">继续</button>
     <button id="btnRestart" class="big alt">重新开始</button>
   </div>
@@ -103,8 +113,9 @@ var state='menu';
 var scrollX=0,menuScroll=0,distM=0,coinN=0,bonus=0,shake=0,comboT=0,comboN=0;
 var segs=[],obst=[],coinL=[],powers=[],parts=[],clouds=[];
 var genX=0,lastT=0;
-var best=+(localStorage.kp_best||0),bank=+(localStorage.kp_coins||0);
+var best=+(localStorage.kp_best||0),bank=+(localStorage.kp_coins||0),bestDist=+(localStorage.kp_dist||0);
 var soundOn=(localStorage.kp_snd||'1')==='1';
+var reviveUsed=false,banked=false,nextMile=250,toasts=[];
 var G=3000,J1=1150,J2=1000;
 var P={};
 var slideHeld=false,jumpHeld=false,jumpBuf=0;
@@ -131,7 +142,11 @@ resize();
 function rand(a,b){return a+Math.random()*(b-a)}
 function hash(n){var x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
 function clamp(v,a,b){return v<a?a:(v>b?b:v)}
-function speedNow(){return 400*(1+Math.min(1.15,distM/720))}
+function speedNow(){
+  var m=distM/720;
+  var mul=1+Math.min(1.15,m)+Math.max(0,m-1)*0.06;
+  return 400*Math.min(2.35,mul);
+}
 
 var AC=null,mGain=null,musTimer=0,musStep=0,musNext=0,noiseBuf=null;
 function unlockAudio(){
@@ -203,6 +218,9 @@ function tryJump(){
     puff(PX,GY-P.h-30,'#fff',4);
   }
 }
+function cutJump(){
+  if(state==='play'&&!P.dead&&P.fly<=0&&P.vy>0&&P.jumps>0)P.vy*=0.45;
+}
 function pressJump(){
   unlockAudio();
   if(state!=='play'||P.dead)return;
@@ -223,8 +241,10 @@ function zoneDown(side,id){
 }
 function anyRelease(id){
   delete leftIds[id];delete rightIds[id];
+  var wasJump=jumpHeld;
   slideHeld=Object.keys(leftIds).length>0||keySlide;
   jumpHeld=Object.keys(rightIds).length>0||keyJump;
+  if(wasJump&&!jumpHeld)cutJump();
 }
 zL.addEventListener('pointerdown',function(e){e.preventDefault();zoneDown('L',e.pointerId)});
 zR.addEventListener('pointerdown',function(e){e.preventDefault();zoneDown('R',e.pointerId)});
@@ -249,7 +269,7 @@ window.addEventListener('keydown',function(e){
   }
 });
 window.addEventListener('keyup',function(e){
-  if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){keyJump=false;jumpHeld=Object.keys(rightIds).length>0}
+  if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){if(keyJump)cutJump();keyJump=false;jumpHeld=Object.keys(rightIds).length>0}
   if(e.code==='ArrowDown'||e.code==='KeyS'){keySlide=false;slideHeld=Object.keys(leftIds).length>0}
 });
 
@@ -282,7 +302,7 @@ function gen(){
 }
 
 function populate(s){
-  var cx=s.x+(s.x<900?1000:200);
+  var cx=s.x+(s.x<900?1000:Math.round(200+speedNow()*0.45));
   var end=s.x+s.w-170;
   while(cx<end){
     var r=Math.random();
@@ -291,7 +311,7 @@ function populate(s){
     else if(r<0.71&&distM>50){addPower(cx);cx+=150}
     else if(r<0.88)cx+=coinWave(cx,end);
     else cx+=130;
-    cx+=rand(210,430)+speedNow()*0.18;
+    cx+=rand(250,460)+speedNow()*0.2;
   }
 }
 
@@ -371,6 +391,7 @@ function sparkle(x,y){
     parts.push({x:x,y:y,vx:rand(-120,120),vy:rand(-160,20),
       life:rand(0.25,0.45),max:0.45,size:rand(2,5),col:'#ffd93d',grav:300});
 }
+function toast(txt,col){toasts.push({t:txt,c:col||'#ffd93d',life:1.3,max:1.3})}
 
 for(var ci=0;ci<8;ci++)
   clouds.push({x:rand(0,1600),y:rand(40,240),s:rand(0.6,1.5),f:rand(0.12,0.3)});
@@ -380,6 +401,7 @@ function curScore(){return Math.floor(distM*5)+coinN*10+bonus}
 function start(){
   state='play';
   scrollX=0;distM=0;coinN=0;bonus=0;shake=0;comboN=0;comboT=0;
+  reviveUsed=false;banked=false;nextMile=250;toasts=[];
   segs=[];obst=[];coinL=[];powers=[];parts=[];
   segs.push({x:-500,w:2100});genX=1600;
   resetPlayer();
@@ -399,11 +421,13 @@ function goHome(){
   $('#paused').classList.add('hidden');
   $('#menu').classList.remove('hidden');
   $('#btnPause').style.display='none';
-  $('#mBest').textContent=best;$('#mCoins').textContent=bank;
+  $('#mBest').textContent=best;$('#mDist').textContent=bestDist+'m';$('#mCoins').textContent=bank;
 }
 function pause(){
   if(state!=='play')return;
-  state='pause';$('#paused').classList.remove('hidden');
+  state='pause';
+  $('#pStat').innerHTML='得分 <b>'+curScore()+'</b> ｜ 距离 <b>'+Math.floor(distM)+'m</b><br>金币 <b>'+coinN+'</b> ｜ 最高分 <b>'+best+'</b>';
+  $('#paused').classList.remove('hidden');
 }
 function resume(){
   if(state!=='pause')return;
@@ -419,13 +443,35 @@ function endGame(){
   var s=curScore();
   var isNew=s>best;
   if(isNew){best=s;localStorage.kp_best=best}
-  bank+=coinN;localStorage.kp_coins=bank;
+  if(!banked){bank+=coinN;localStorage.kp_coins=bank;banked=true}
+  var dm=Math.floor(distM);
+  if(dm>bestDist){bestDist=dm;localStorage.kp_dist=bestDist}
   $('#oScore').textContent=s;
-  $('#oDist').textContent=Math.floor(distM)+'m';
+  $('#oDist').textContent=dm+'m';
   $('#oCoin').textContent=coinN;
   $('#oBest').textContent=best;
+  $('#oDistBest').textContent=bestDist+'m';
   $('#oNew').textContent=isNew?'新纪录!':'';
+  var canRevive=!reviveUsed&&bank>=100;
+  $('#reviveRow').classList.toggle('hidden',!canRevive);
+  $('#reviveTip').textContent='花费 100 金币原地复活（每局一次，金币库 '+bank+'）';
   $('#over').classList.remove('hidden');
+}
+function revive(){
+  if(state!=='over'||reviveUsed||bank<100)return;
+  reviveUsed=true;bank-=100;localStorage.kp_coins=bank;
+  $('#over').classList.add('hidden');
+  var guard=0;
+  while(!segAt(scrollX+PX)&&guard<40){scrollX+=60;guard++}
+  distM=scrollX/60;
+  P.dead=false;P.deadT=0;P.vy=0;P.h=0;P.spin=0;P.inv=3;P.fly=0;P.giant=0;P.magnet=0;
+  P.slide=false;P.grounded=true;P.jumps=0;P.flip=0;P.shield=false;
+  for(var i=0;i<obst.length;i++){
+    var o=obst[i],sx=o.x-scrollX;
+    if(sx<W+720&&sx+o.w>-160)o.dead=true;
+  }
+  shake=0.25;state='play';lastT=0;
+  puff(PX,GY-70,'#66d97a',14);sfx('power');
 }
 function smash(o){
   o.dead=true;bonus+=50;shake=Math.max(shake,0.35);sfx('smash');
@@ -465,6 +511,8 @@ function update(dt){
   if(P.giant>0){P.giant-=dt;if(P.giant<=0)puff(PX,GY-P.h-40,'#ffb03a',8)}
   if(jumpBuf>0)jumpBuf-=dt;
   if(P.coyote>0)P.coyote-=dt;
+  if(distM>=nextMile){toast(Math.floor(nextMile)+'m');nextMile+=250}
+  for(var ti=toasts.length-1;ti>=0;ti--){toasts[ti].life-=dt;if(toasts[ti].life<=0)toasts.splice(ti,1)}
 
   if(P.dead){
     P.deadT+=dt;P.vy-=G*dt;P.h+=P.vy*dt;P.spin+=9*dt;
@@ -489,11 +537,15 @@ function update(dt){
     if(slideHeld&&!P.grounded)P.vy-=5200*dt;
     P.h+=P.vy*dt;
     if(P.h<=floor&&P.vy<=0){
-      if(P.wasAir){dust(PX,GY,8);sfx('land');if(slideHeld)shake=Math.max(shake,0.12)}
+      var fallV=P.vy;
+      if(P.wasAir){
+        dust(PX,GY,fallV<-1100?14:8);sfx('land');
+        if(slideHeld||fallV<-1100)shake=Math.max(shake,fallV<-1100?0.2:0.12);
+      }
       P.h=floor;P.vy=0;P.grounded=true;P.wasAir=false;P.jumps=0;P.flip=0;P.coyote=0.09;
       if(jumpBuf>0)tryJump();
     }else{
-      if(P.grounded){P.grounded=false}
+      if(P.grounded&&P.vy<=0){P.grounded=false;P.coyote=0.09}
       P.wasAir=true;
     }
     if(P.flip>0){P.flip+=dt*2.6;if(P.flip>=1)P.flip=0}
@@ -501,6 +553,7 @@ function update(dt){
     if(P.grounded){
       P.legT+=sp*dt*0.024;
       if(Math.random()<sp*dt*0.008)dust(PX-14,GY,1);
+      if(P.slide&&Math.random()<sp*dt*0.035)dust(PX-32,GY,2);
     }
     if(P.h<-260)die(false);
   }
@@ -736,6 +789,16 @@ function drawPower(p){
 function drawPlayer(dt){
   var gs=P.giant>0?1.7:1;
   if(P.giant>0&&P.giant<0.8)gs=1+(P.giant/0.8)*0.7;
+  var hasGround=state==='menu'||segAt(scrollX+PX);
+  if(hasGround){
+    var shA=clamp(1-P.h/420,0.18,1);
+    ctx.save();
+    ctx.fillStyle='rgba(0,0,0,'+(0.2*shA).toFixed(3)+')';
+    ctx.beginPath();
+    ctx.ellipse(PX,GY-3,(P.slide?44:30)*shA,6.5*shA,0,0,7);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.save();
   ctx.translate(PX,GY-P.h);
   if(P.dead)ctx.rotate(P.spin);
@@ -744,8 +807,6 @@ function drawPlayer(dt){
   ctx.scale(gs,gs);
 
   if(P.slide){
-    ctx.fillStyle='rgba(0,0,0,0.18)';
-    ctx.beginPath();ctx.ellipse(0,-2,42,7,0,0,7);ctx.fill();
     ctx.fillStyle='#ff7c1f';
     rr(-36,-38,58,26,12);ctx.fill();
     ctx.fillStyle='#ffcf9e';
@@ -764,13 +825,6 @@ function drawPlayer(dt){
   }else{
     var run=P.grounded&&!P.dead;
     var a=Math.sin(P.legT),b=Math.sin(P.legT+Math.PI);
-    if(!P.grounded){
-      ctx.fillStyle='rgba(0,0,0,0.12)';
-      ctx.beginPath();ctx.ellipse(0,-P.h>-2?-2:-2,26,5,0,0,7);ctx.fill();
-    }else{
-      ctx.fillStyle='rgba(0,0,0,0.18)';
-      ctx.beginPath();ctx.ellipse(0,-2,28,6,0,0,7);ctx.fill();
-    }
     ctx.strokeStyle='#3a56c0';ctx.lineWidth=9;ctx.lineCap='round';
     if(run){
       ctx.beginPath();ctx.moveTo(-2,-34);ctx.lineTo(-4+a*16,-14+Math.max(0,-a)*6);ctx.stroke();
@@ -865,6 +919,14 @@ function drawHUD(){
   var dm=Math.floor(distM)+'m';
   ctx.strokeText(dm,W/2,16);
   ctx.fillStyle='#fff';ctx.fillText(dm,W/2,16);
+  for(var q=0;q<toasts.length&&state==='play';q++){
+    var to=toasts[q],ta=Math.max(0,to.life/to.max);
+    ctx.font='bold 46px sans-serif';
+    ctx.lineWidth=7;ctx.strokeStyle='rgba(0,0,0,0.3)';
+    var ty=110-(1-ta)*30;
+    ctx.strokeText(to.t,W/2,ty);
+    ctx.globalAlpha=ta;ctx.fillStyle=to.c;ctx.fillText(to.t,W/2,ty);ctx.globalAlpha=1;
+  }
   var bx=34,by=126;
   var acts=[];
   if(P.magnet>0)acts.push(['magnet',P.magnet/8]);
@@ -935,12 +997,16 @@ function render(dt){
       ctx.beginPath();ctx.arc(pa.x,pa.y,pa.size,0,7);ctx.fill();
     }
     ctx.globalAlpha=1;
-    if(P.fly>0){
-      ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.lineWidth=3;
-      for(var l=0;l<6;l++){
+    if(P.fly>0||speedNow()>680){
+      var fast=P.fly>0?1:clamp((speedNow()-680)/240,0,1);
+      ctx.strokeStyle='rgba(255,255,255,'+(0.2+fast*0.32).toFixed(3)+')';
+      ctx.lineWidth=2.5;
+      var ln=P.fly>0?10:Math.round(4+fast*6);
+      for(var l=0;l<ln;l++){
         var ly=hash(l+Math.floor(performance.now()*0.02))*H;
         var lx=hash(l*7+Math.floor(performance.now()*0.03))*W;
-        ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(lx-90,ly);ctx.stroke();
+        var len=80+fast*100;
+        ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(lx-len,ly);ctx.stroke();
       }
     }
     if(P.giant>0){
@@ -976,19 +1042,26 @@ $('#btnRestart').addEventListener('click',start);
 $('#btnPause').addEventListener('click',function(){
   if(state==='play')pause();else if(state==='pause')resume();
 });
-$('#btnSound').addEventListener('click',function(){
+function toggleSound(){
   soundOn=!soundOn;
   localStorage.kp_snd=soundOn?'1':'0';
   if(mGain)mGain.gain.value=soundOn?0.6:0;
-  this.style.opacity=soundOn?'1':'0.4';
+  var b1=$('#btnSound'),b2=$('#btnSnd2');
+  if(b1)b1.style.opacity=soundOn?'1':'0.4';
+  if(b2)b2.textContent='音效：'+(soundOn?'开':'关');
   unlockAudio();
-});
+}
+$('#btnSound').addEventListener('click',toggleSound);
+$('#btnSnd2').addEventListener('click',toggleSound);
+$('#btnRevive').addEventListener('click',function(){unlockAudio();revive()});
 $('#btnSound').style.opacity=soundOn?'1':'0.4';
 $('#btnSound').style.display='flex';
+$('#btnSnd2').textContent='音效：'+(soundOn?'开':'关');
 document.addEventListener('visibilitychange',function(){
   if(document.hidden&&state==='play')pause();
 });
 $('#mBest').textContent=best;
+$('#mDist').textContent=bestDist+'m';
 $('#mCoins').textContent=bank;
 if(window.innerWidth>window.innerHeight)$('#rotTip').style.display='none';
 })();
